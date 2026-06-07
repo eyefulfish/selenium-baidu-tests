@@ -14,7 +14,9 @@
 - ✅ 自动生成 **HTML 测试报告**（pytest-html），结果一目了然
 - ✅ 测试失败时**自动截图**，方便排查问题
 - ✅ 演示 **5 种 Selenium 元素定位策略**（ID / Name / XPath / CSS Selector / Class Name）
-- ✅ 使用 **webdriver-manager** 自动管理 ChromeDriver，无需手动配置
+- ✅ 使用 **webdriver-manager** 自动管理浏览器驱动，无需手动配置
+- ✅ **智能适配百度页面改版**：自动识别新旧版搜索框，防止测试因页面变化而崩溃
+- ✅ 同时支持 **Chrome** 和 **Edge** 浏览器（Chromium 内核）
 
 ---
 
@@ -44,7 +46,7 @@ selenium-baidu-tests/
 ### 1. 环境要求
 
 - Python 3.8+
-- Chrome 浏览器（已安装）
+- Chrome 或 Edge 浏览器（Chromium 内核）
 - Git
 
 ### 2. 克隆项目
@@ -107,8 +109,8 @@ pytest --html=reports/report.html --self-contained-html
 | **Selenium WebDriver 4.x** | 浏览器自动化核心库 |
 | **Pytest** | Python 测试框架 |
 | **pytest-html** | HTML 测试报告生成 |
-| **webdriver-manager** | ChromeDriver 自动下载管理 |
-| **Chrome DevTools** | 浏览器驱动 |
+| **webdriver-manager** | 浏览器驱动自动下载管理 |
+| **Edge / Chrome** | Chromium 内核浏览器驱动 |
 
 ---
 
@@ -116,7 +118,7 @@ pytest --html=reports/report.html --self-contained-html
 
 - **陆飞宏** - 广东理工学院 软件工程 大三
 - 求职意向：软件测试实习生 / 测试开发实习生（深圳）
-- 技术栈：Python · Selenium · Pytest · SQL · Postman · Linux
+- 技术栈：Python · Selenium · Pytest · Edge/Chrome · SQL · Postman · Linux
 
 ---
 

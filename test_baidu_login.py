@@ -41,7 +41,7 @@ class TestBaiduLogin:
             login_link = driver.find_element(By.LINK_TEXT, "登录")
             login_link.click()
             time.sleep(2)
-            print("✅ 成功点击首页「登录」链接")
+            print("[PASS] Successfully clicked login link")
         except Exception:
             # 百度页面可能改版，尝试其他方式
             # PARTIAL_LINK_TEXT = 通过部分文字匹配链接
@@ -49,15 +49,15 @@ class TestBaiduLogin:
                 login_link = driver.find_element(By.PARTIAL_LINK_TEXT, "登录")
                 login_link.click()
                 time.sleep(2)
-                print("✅ 通过部分文字匹配找到「登录」链接")
+                print("[PASS] Found login link via partial text match")
             except Exception as e:
-                print(f"⚠️ 未找到登录链接（百度页面可能已改版）: {e}")
+                print(f"[WARN] Login link not found (Baidu page may have changed): {e}")
                 # 至少验证页面加载了
                 assert "百度" in driver.title, "至少百度首页正常加载"
 
         # 验证：点击后 URL 发生变化（跳转到了登录相关页面）
         current_url = driver.current_url
-        print(f"📍 当前 URL: {current_url}")
+        print(f"[INFO] Current URL: {current_url}")
         assert "baidu.com" in current_url, "仍在百度域名下"
 
     # ================================================================
@@ -89,12 +89,12 @@ class TestBaiduLogin:
                     switch_btn = driver.find_element(by, locator)
                     switch_btn.click()
                     time.sleep(1)
-                    print(f"✅ 切换到用户名登录模式（定位方式: {by}='{locator}'）")
+                    print(f"[PASS] Switched to username login mode (by: {by}='{locator}')")
                     break
                 except Exception:
                     continue
         except Exception:
-            print("⚠️ 未能切换到用户名登录模式，继续尝试...")
+            print("[WARN] Could not switch to username login mode, continuing...")
 
         time.sleep(2)
 
@@ -102,27 +102,27 @@ class TestBaiduLogin:
         try:
             username_input = driver.find_element(By.ID, "TANGRAM__PSP_4__userName")
             username_input.send_keys("testuser@test.com")
-            print("✅ 用户名输入成功")
+            print("[PASS] Username input successful")
         except Exception:
             try:
                 # 备用选择器
                 username_input = driver.find_element(By.NAME, "userName")
                 username_input.send_keys("testuser@test.com")
-                print("✅ 用户名输入成功（备用选择器）")
+                print("[PASS] Username input successful (fallback selector)")
             except Exception:
-                print("⚠️ 未找到用户名输入框（登录页已改版）")
+                print("[WARN] Username input not found (login page may have changed)")
 
         # 在用户名输入框按回车，不填密码直接提交
         try:
             username_input.send_keys(Keys.ENTER)
             time.sleep(2)
-            print("✅ 提交了空密码登录请求")
+            print("[PASS] Submitted empty password login request")
         except Exception:
             pass
 
         # 验证：此处不强制要求特定提示文字，
         # 因为百度登录页改版频繁，只要能正常执行不崩溃就算通过
-        print("✅ 空密码登录流程执行完毕")
+        print("[PASS] Empty password login flow completed")
 
     # ================================================================
     # TC-L03: 元素定位练习 — 展示多种定位方式
@@ -191,16 +191,16 @@ class TestBaiduLogin:
 
         # --- 打印定位结果 ---
         print("\n" + "=" * 60)
-        print("📋 百度登录页 — 元素定位策略测试结果")
+        print("[SUMMARY] Baidu Login - Element Locator Strategy Test Results")
         print("=" * 60)
         for method, success, locator in locator_results:
-            status = "✅ 成功" if success else "❌ 失败"
+            status = "[PASS]" if success else "[FAIL]"
             print(f"  {method:15s} | {status} | {locator}")
         print("=" * 60)
 
         # 验证：至少有一种定位方式成功（说明页面已正常加载）
         success_count = sum(1 for _, ok, _ in locator_results if ok)
-        print(f"\n成功: {success_count}/{len(locator_results)} 种定位方式\n")
+        print(f"\n[SUMMARY] {success_count}/{len(locator_results)} locator strategies successful\n")
 
         # 这里用 print 而不是硬断言，因为百度登录页经常改版
         # 重点是展示你能熟练使用这 5 种定位方式

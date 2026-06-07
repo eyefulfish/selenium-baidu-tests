@@ -10,17 +10,16 @@ import pytest
 import os
 import time
 from selenium import webdriver
-from selenium.webdriver.chrome.service import Service
-from webdriver_manager.chrome import ChromeDriverManager
+from selenium.webdriver.edge.service import Service
+from webdriver_manager.microsoft import EdgeChromiumDriverManager
 
 
-def _create_chrome_options():
-    """创建 Chrome 浏览器配置"""
-    options = webdriver.ChromeOptions()
-    # 最常见的反反爬设置：禁用自动化检测标志
+def _create_edge_options():
+    """创建 Edge 浏览器配置（Chromium 内核，与 Chrome 兼容）"""
+    options = webdriver.EdgeOptions()
+    # 禁用自动化检测标志（反反爬）
     options.add_argument("--disable-blink-features=AutomationControlled")
     options.add_experimental_option("excludeSwitches", ["enable-automation"])
-    options.add_experimental_option("useAutomationSwitches", False)
     # 窗口大小（保证元素可见）
     options.add_argument("--window-size=1920,1080")
     return options
@@ -29,18 +28,18 @@ def _create_chrome_options():
 @pytest.fixture(scope="function", name="driver")
 def driver_fixture():
     """
-    浏览器驱动夹具
+    浏览器驱动夹具（Edge 浏览器）
 
     每个测试用例自动分配一个全新的浏览器实例，
     用例结束后自动关闭浏览器，互不干扰。
 
     用法：测试函数参数里直接写 `def test_xxx(driver):`
     """
-    options = _create_chrome_options()
+    options = _create_edge_options()
 
-    # webdriver-manager 自动检测 Chrome 版本并下载匹配的驱动
-    service = Service(ChromeDriverManager().install())
-    driver = webdriver.Chrome(service=service, options=options)
+    # webdriver-manager 自动检测 Edge 版本并下载匹配的驱动
+    service = Service(EdgeChromiumDriverManager().install())
+    driver = webdriver.Edge(service=service, options=options)
 
     driver.implicitly_wait(10)  # 隐式等待：找不到元素时最多等10秒
     yield driver               # yield = 把 driver 交给测试用例
@@ -79,4 +78,4 @@ def pytest_runtest_makereport(item, call):
             filename = f"{item.name}_{int(time.time())}.png"
             filepath = os.path.join(screenshot_dir, filename)
             driver.save_screenshot(filepath)
-            print(f"\n📸 失败截图已保存: {filepath}")
+            print(f"\n[Screenshot] Failure screenshot saved: {filepath}")

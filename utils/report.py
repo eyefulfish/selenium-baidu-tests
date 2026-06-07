@@ -19,7 +19,7 @@ def take_screenshot(driver, test_name, save_dir="screenshots"):
     filename = f"{test_name}_{int(time.time())}.png"
     filepath = os.path.join(save_dir, filename)
     driver.save_screenshot(filepath)
-    print(f"📸 截图已保存: {filepath}")
+    print(f"[Screenshot] Saved: {filepath}")
     return filepath
 
 

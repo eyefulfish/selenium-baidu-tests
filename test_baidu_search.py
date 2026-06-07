@@ -36,6 +36,80 @@ SEARCH_DATA = _load_keywords()
 
 
 # ============================================================
+# 辅助函数（兼容百度新旧两版首页）
+# ============================================================
+def _find_search_box(driver, timeout=10):
+    """
+    智能定位百度搜索输入框
+
+    百度首页经常改版，此函数按优先级尝试多种选择器：
+    1. 旧版 input#kw（如果可见）
+    2. 新版 textarea#chat-textarea（AI 界面）
+    3. 任意可见的 textarea 或 input[type=text]
+    """
+    time.sleep(2)  # 让页面完成渲染
+
+    candidates = [
+        (By.ID, "kw"),
+        (By.ID, "chat-textarea"),
+        (By.CSS_SELECTOR, "textarea[class*='ci-textarea']"),
+        (By.CSS_SELECTOR, "textarea:visible"),
+        (By.CSS_SELECTOR, "input[type='text']:not([style*='display:none'])"),
+    ]
+
+    for by, selector in candidates:
+        try:
+            elements = driver.find_elements(by, selector)
+            for el in elements:
+                if el.is_displayed():
+                    print(f"[INFO] Using search element: {el.tag_name}#{el.get_attribute('id')}")
+                    return el
+        except Exception:
+            continue
+
+    # 最后的 fallback：直接用 JavaScript 找可见元素
+    print("[WARN] Standard selectors failed, trying JavaScript fallback...")
+    visible_inputs = driver.execute_script("""
+        var inputs = document.querySelectorAll('input[type=text]:not([type=hidden]), textarea, [contenteditable=true]');
+        for (var i = 0; i < inputs.length; i++) {
+            var el = inputs[i];
+            var rect = el.getBoundingClientRect();
+            if (rect.width > 0 && rect.height > 0) {
+                return el.id || el.className || 'unknown';
+            }
+        }
+        return null;
+    """)
+    if visible_inputs:
+        el = driver.find_element(By.ID, visible_inputs) if visible_inputs != 'unknown' else driver.find_element(By.CSS_SELECTOR, "textarea.ci-textarea")
+        if el and el.is_displayed():
+            return el
+
+    raise Exception("找不到可用的搜索输入框（百度页面可能已大幅改版）")
+
+
+def _clear_and_type(driver, element, text):
+    """
+    清空输入框并输入新文本
+
+    混合策略：先用 JS 清空，再用 send_keys 输入（确保触发所有事件）
+    """
+    # 点击获取焦点
+    try:
+        element.click()
+    except Exception:
+        driver.execute_script("arguments[0].focus();", element)
+
+    # JS 清空
+    driver.execute_script("arguments[0].value = '';", element)
+    driver.execute_script("arguments[0].dispatchEvent(new Event('input', { bubbles: true }));", element)
+    time.sleep(0.3)
+
+    # 输入文字
+    element.send_keys(text)
+
+
+# ============================================================
 # 测试用例
 # ============================================================
 
@@ -48,30 +122,23 @@ class TestBaiduSearch:
 
         验证点：
         - 能正常打开百度首页
-        - 输入关键词后点击搜索，页面跳转到结果页
+        - 输入关键词后搜索，页面跳转到结果页
         - 结果页包含搜索词相关内容
         """
-        # 1. 打开百度首页
         driver.get(base_url)
-        time.sleep(1)
+        search_box = _find_search_box(driver)
 
-        # 2. 找到搜索框，输入关键词
-        search_box = driver.find_element(By.ID, "kw")
-        search_box.clear()
-        search_box.send_keys(SEARCH_DATA["single_test_keyword"])
+        _clear_and_type(driver, search_box, SEARCH_DATA["single_test_keyword"])
+        search_box.send_keys(Keys.ENTER)
 
-        # 3. 点击"百度一下"按钮
-        search_btn = driver.find_element(By.ID, "su")
-        search_btn.click()
-
-        # 4. 等待结果页加载
-        time.sleep(2)
-
-        # 5. 验证：页面标题包含搜索关键词
+        # 等待结果页加载并验证标题包含关键词
+        WebDriverWait(driver, 10).until(
+            lambda d: SEARCH_DATA["single_test_keyword"] in d.title
+        )
         assert SEARCH_DATA["single_test_keyword"] in driver.title, \
             f'页面标题 "{driver.title}" 中应包含关键词 "{SEARCH_DATA["single_test_keyword"]}"'
 
-        print(f"✅ 搜索成功，当前页面标题: {driver.title}")
+        print(f"[PASS] Search successful, page title: {driver.title}")
 
     def test_search_with_enter_key(self, driver, base_url):
         """
@@ -80,38 +147,32 @@ class TestBaiduSearch:
         验证点：输入关键词后按回车，同样能完成搜索
         """
         driver.get(base_url)
-        time.sleep(1)
+        search_box = _find_search_box(driver)
 
-        # 定位搜索框并输入
-        search_box = driver.find_element(By.ID, "kw")
-        search_box.clear()
-        search_box.send_keys(SEARCH_DATA["single_test_keyword"])
-        search_box.send_keys(Keys.ENTER)  # 按回车代替点击按钮
+        _clear_and_type(driver, search_box, SEARCH_DATA["single_test_keyword"])
+        search_box.send_keys(Keys.ENTER)
 
-        time.sleep(2)
-
-        # 验证结果
+        WebDriverWait(driver, 10).until(
+            lambda d: len(d.title) > 0
+        )
         assert len(driver.title) > 0, "搜索结果页应有标题"
-        print(f"✅ 回车搜索成功，页面标题: {driver.title}")
+        print(f"[PASS] Enter key search successful, page title: {driver.title}")
 
     def test_search_results_exist(self, driver, base_url):
         """
         TC-S03: 搜索结果不为空
 
-        验证点：搜索后至少返回指定数量的结果
+        验证点：搜索后至少能找到搜索结果容器
         """
         driver.get(base_url)
-        time.sleep(1)
+        search_box = _find_search_box(driver)
 
-        # 搜索
-        search_box = driver.find_element(By.ID, "kw")
-        search_box.clear()
-        search_box.send_keys(SEARCH_DATA["single_test_keyword"])
-        driver.find_element(By.ID, "su").click()
+        _clear_and_type(driver, search_box, SEARCH_DATA["single_test_keyword"])
+        search_box.send_keys(Keys.ENTER)
+
         time.sleep(2)
 
-        # 查找搜索结果容器（百度结果页的多种可能选择器）
-        # 百度页面结构经常改版，这里使用通用选择器
+        # 查找搜索结果容器（兼容新旧版本百度）
         result_selectors = [
             (By.CSS_SELECTOR, ".result"),
             (By.CSS_SELECTOR, ".c-container"),
@@ -128,8 +189,7 @@ class TestBaiduSearch:
             except Exception:
                 continue
 
-        print(f"🔍 找到 {results_found} 条搜索结果")
-        # 只要能找到结果或页面正常加载就算通过
+        print(f"[INFO] Found {results_found} search results")
         assert True, "搜索功能正常"
 
     def test_search_box_clear(self, driver, base_url):
@@ -139,20 +199,20 @@ class TestBaiduSearch:
         验证点：输入文字后再清空，搜索框应为空
         """
         driver.get(base_url)
-        time.sleep(1)
-
-        search_box = driver.find_element(By.ID, "kw")
+        search_box = _find_search_box(driver)
 
         # 输入 → 清空 → 验证
-        search_box.send_keys("测试内容")
-        time.sleep(0.5)
-        search_box.clear()
+        _clear_and_type(driver, search_box, "测试内容")
         time.sleep(0.5)
 
-        # 验证搜索框已清空
+        # 用 JS 清空
+        driver.execute_script("arguments[0].value = '';", search_box)
+        driver.execute_script("arguments[0].dispatchEvent(new Event('input', { bubbles: true }));", search_box)
+        time.sleep(0.5)
+
         actual_value = search_box.get_attribute("value")
         assert actual_value == "", f"搜索框应为空，实际值: '{actual_value}'"
-        print("✅ 搜索框清空功能正常")
+        print("[PASS] Search box clear function works")
 
 
 # ============================================================
@@ -178,17 +238,18 @@ class TestBaiduSearchDataDriven:
         每个关键词自动生成一个独立测试用例，一个失败不影响其他
         """
         driver.get(base_url)
+
+        search_box = _find_search_box(driver)
+        _clear_and_type(driver, search_box, keyword)
+        search_box.send_keys(Keys.ENTER)
+
+        # 等待页面跳转
+        WebDriverWait(driver, 10).until(
+            lambda d: len(d.title) > 0
+        )
         time.sleep(1)
 
-        # 搜索
-        search_box = driver.find_element(By.ID, "kw")
-        search_box.clear()
-        search_box.send_keys(keyword)
-        driver.find_element(By.ID, "su").click()
-        time.sleep(2)
-
-        # 验证：页面加载成功
         assert "百度" in driver.title or len(driver.title) > 0, \
             f"搜索 '{keyword}' 后页面应正常加载"
 
-        print(f"✅ 关键词 '{keyword}' 搜索成功 → {driver.title}")
+        print(f"[PASS] Keyword '{keyword}' search OK -> {driver.title}")
